@@ -1,21 +1,18 @@
 package com.fintrack.demo.user.service;
 
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import com.fintrack.demo.user.dto.CreateUserDTO;
-import com.fintrack.demo.user.dto.UserResponseDTO;
-import com.fintrack.demo.user.repository.UserRepository;
-import com.fintrack.demo.user.exception.CPFAlreadyExistsException;
-import com.fintrack.demo.user.exception.EmailAlreadyExistsException;
-import com.fintrack.demo.user.mapper.UserMapper;
-import com.fintrack.demo.user.entity.User;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.fintrack.demo.shared.util.CpfUtil;
 import com.fintrack.demo.shared.util.EmailUtil;
-
-import org.springframework.transaction.annotation.Transactional;
-
-import org.springframework.security.crypto.password.PasswordEncoder;
+import com.fintrack.demo.user.dto.CreateUserDTO;
+import com.fintrack.demo.user.dto.UserResponseDTO;
+import com.fintrack.demo.user.entity.User;
+import com.fintrack.demo.user.exception.CPFAlreadyExistsException;
+import com.fintrack.demo.user.exception.EmailAlreadyExistsException;
+import com.fintrack.demo.user.mapper.UserMapper;
+import com.fintrack.demo.user.repository.UserRepository;
 
 @Service 
 public class UserService {
@@ -40,7 +37,7 @@ public class UserService {
             throw new CPFAlreadyExistsException(createUser.cpf());
         }
         if (userRepository.existsByEmail(EmailUtil.normalizeEmail(createUser.email()))) {
-            throw new EmailAlreadyExistsException(createUser.email());
+            throw new EmailAlreadyExistsException();
         }
     }
 
