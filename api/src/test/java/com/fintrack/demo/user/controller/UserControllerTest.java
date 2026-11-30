@@ -28,7 +28,9 @@ import com.fintrack.demo.user.service.UserService;
 
 /** Cadastro com a segurança e a validação ativas; só o repositório é simulado. */
 @WebMvcTest(UserController.class)
-@Import({ SecurityConfig.class, UserService.class })
+@Import({ SecurityConfig.class, UserService.class, com.fintrack.demo.auth.service.AccessTokenService.class })
+@org.springframework.test.context.TestPropertySource(
+        properties = "jwt.access.token=segredo-apenas-para-testes-123456")
 class UserControllerTest {
 
     private static final String NAME = "Maria Silva";
