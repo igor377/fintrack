@@ -14,6 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
+import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.UnauthorizedException;
 import com.fintrack.demo.user.dto.UpdatePasswordDTO;
@@ -83,7 +84,17 @@ class ResetPasswordPerfilIntegrationTest {
         assertThrows(InvalidPasswordException.class, () -> change("SenhaErrada@1", NEW));
 
         assertEquals(hash, reload().getPassword());
+        assertEquals(1, reload().getFailedLoginAttempts());
         authService.refreshToken(session);
+    }
+
+    @Test
+    void fiveWrongCurrentPasswordsLockTheAccount() {
+        for (int i = 0; i < 5; i++) {
+            assertThrows(InvalidPasswordException.class, () -> change("SenhaErrada@1", NEW));
+        }
+
+        assertThrows(AccountLockedException.class, () -> change(CURRENT, NEW));
     }
 
     private void change(String current, String newPassword) {

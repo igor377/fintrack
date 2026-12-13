@@ -276,7 +276,8 @@ class AuthControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("Invalid Password"));
 
-        verify(userRepository, never()).save(any());
+        assertEquals(1, user.getFailedLoginAttempts());
+        assertTrue(passwordEncoder.matches(PASSWORD, user.getPassword()));
         verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
     }
 

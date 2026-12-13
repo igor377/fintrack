@@ -4,10 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,6 +24,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
 import com.fintrack.demo.user.dto.UpdatePasswordDTO;
@@ -73,7 +77,7 @@ class AuthServiceResetPasswordPerfilTest {
     void successRevokesTheSessionsBeforeSavingThePassword() {
         // a ordem importa: a revogação limpa o contexto do JPA e descartaria uma alteração pendente
         UserResponseDTO expected = new UserResponseDTO(user.getId(), "Maria", "52998224725", EMAIL, UserType.USER);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(user));
         when(userService.resetPassword(user, NEW)).thenReturn(expected);
 
         assertEquals(expected, reset(CURRENT, NEW, NEW));
@@ -84,8 +88,24 @@ class AuthServiceResetPasswordPerfilTest {
     }
 
     @Test
-    void wrongCurrentPasswordChangesNothing() {
-        assertRejected("Current password is incorrect", "SenhaErrada@1", NEW, NEW);
+    void wrongCurrentPasswordOnlyCountsTheAttempt() {
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(user));
+
+        assertThrows(InvalidPasswordException.class, () -> reset("SenhaErrada@1", NEW, NEW));
+
+        verify(userService).incrementFailedLoginAttempts(user);
+        verifyNoMoreInteractions(userService);
+        verifyNoInteractions(refreshTokenService);
+    }
+
+    @Test
+    void lockedAccountIsRefusedEvenWithTheRightPassword() {
+        user.setLockoutUntil(OffsetDateTime.now().plusMinutes(5));
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(user));
+
+        assertThrows(AccountLockedException.class, () -> reset(CURRENT, NEW, NEW));
+
+        verifyNoInteractions(refreshTokenService, userService);
     }
 
     @Test
@@ -100,7 +120,7 @@ class AuthServiceResetPasswordPerfilTest {
 
     @Test
     void unknownUserIsNotFound() {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> reset(CURRENT, NEW, NEW));
 
@@ -108,7 +128,7 @@ class AuthServiceResetPasswordPerfilTest {
     }
 
     private void assertRejected(String message, String current, String newPassword, String confirm) {
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(user));
 
         InvalidPasswordException e = assertThrows(InvalidPasswordException.class,
                 () -> reset(current, newPassword, confirm));

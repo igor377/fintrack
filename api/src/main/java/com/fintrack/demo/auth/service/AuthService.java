@@ -48,9 +48,8 @@ public class AuthService {
         String email = EmailUtil.normalizeEmail(loginDTO.email());
         User user = userRepository.findByEmailForUpdate(email).orElse(null);
 
-        if (user != null && user.getLockoutUntil() != null
-                && user.getLockoutUntil().isAfter(OffsetDateTime.now(clock))) {
-            throw new AccountLockedException("Account is locked until " + user.getLockoutUntil());
+        if (user != null) {
+            assertNotLocked(user);
         }
 
         try {
@@ -81,10 +80,12 @@ public class AuthService {
         refreshTokenService.revokeTokenByHash(refreshToken);
     }
     
-    @Transactional
+    @Transactional(noRollbackFor = InvalidPasswordException.class)
     public UserResponseDTO resetPasswordByPerfil(String loggedEmail, UpdatePasswordDTO updatePasswordDTO) {
-        User user = userRepository.findByEmail(loggedEmail)
+        User user = userRepository.findByEmailForUpdate(loggedEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        assertNotLocked(user);
 
         if (!passwordEncoder.matches(updatePasswordDTO.currentPassword(), user.getPassword())) {
             userService.incrementFailedLoginAttempts(user);
@@ -99,10 +100,14 @@ public class AuthService {
             throw new InvalidPasswordException("New password and confirm password do not match");
         }
 
-
-        UserResponseDTO response = userService.resetPassword(user, updatePasswordDTO.newPassword());
         refreshTokenService.revokeTokensByUserId(user.getId());
         userService.resetFailedLoginAttempts(user);
-        return response;
+        return userService.resetPassword(user, updatePasswordDTO.newPassword());
+    }
+
+    private void assertNotLocked(User user) {
+        if (user.getLockoutUntil() != null && user.getLockoutUntil().isAfter(OffsetDateTime.now(clock))) {
+            throw new AccountLockedException("Account is locked until " + user.getLockoutUntil());
+        }
     }
 }
