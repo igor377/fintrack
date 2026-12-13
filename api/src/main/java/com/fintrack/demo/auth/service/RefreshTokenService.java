@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.fintrack.demo.auth.entity.RefreshToken;
 import com.fintrack.demo.auth.repository.RefreshTokenRepository;
 import com.fintrack.demo.auth.util.TokenUtil;
+import com.fintrack.demo.shared.exception.UnauthorizedException;
 import com.fintrack.demo.user.entity.User;
 
 @Service 
@@ -28,5 +29,32 @@ public class RefreshTokenService {
         entity.setUser(user);
         refreshTokenRepository.save(entity);
         return refreshToken;
+    }
+
+    @Transactional
+    public User validateRefreshToken(String refreshToken) {
+        String tokenHash = TokenUtil.hashToken(refreshToken);
+        RefreshToken entity = refreshTokenRepository.findByTokenHash(tokenHash)
+                .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));
+
+        if (entity.getExpiresAt().isBefore(OffsetDateTime.now())) {
+            throw new UnauthorizedException("Refresh token has expired");
+        }
+
+        if (entity.getRevokedAt() != null) {
+            refreshTokenRepository.revokeAllActiveTokensForUser(entity.getUser().getId(), OffsetDateTime.now());
+            throw new UnauthorizedException("Refresh token has been revoked");
+        }
+
+        refreshTokenRepository.revokeTokenByHash(tokenHash, OffsetDateTime.now());
+
+        return entity.getUser();
+        
+    }
+
+    @Transactional
+    public void revokeTokenByHash(String refreshToken) {
+        String tokenHash = TokenUtil.hashToken(refreshToken);
+        refreshTokenRepository.revokeTokenByHash(tokenHash, OffsetDateTime.now());
     }
 }

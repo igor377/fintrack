@@ -34,5 +34,18 @@ public class AuthService {
         String refreshToken = refreshTokenService.generateRefreshToken(user);
         return new LoginResponseDTO(accessToken, refreshToken);
     }
+
+    @Transactional 
+    public LoginResponseDTO refreshToken(String refreshToken) {
+        User user = refreshTokenService.validateRefreshToken(refreshToken);
+        String accessToken = accessTokenService.generateToken(user.getEmail(), user.getRole().name());
+        String newRefreshToken = refreshTokenService.generateRefreshToken(user);
+        return new LoginResponseDTO(accessToken, newRefreshToken);
+    }
+
+    @Transactional
+    public void logout(String refreshToken) {
+        refreshTokenService.revokeTokenByHash(refreshToken);
+    }
     
 }
