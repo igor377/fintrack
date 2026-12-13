@@ -1,6 +1,6 @@
 name: CI
 
-on: 
+on:
   pull_request:
     branches: [main]
   push:
@@ -9,14 +9,40 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_DB: fintrack
+          POSTGRES_USER: fintrack
+          POSTGRES_PASSWORD: fintrack
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fintrack"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/fintrack
+      SPRING_DATASOURCE_USERNAME: fintrack
+      SPRING_DATASOURCE_PASSWORD: fintrack
+      JWT_TOKEN: segredo-apenas-para-ci-1234567890
+
+    defaults:
+      run:
+        working-directory: api
+
     steps:
-      -uses: action/checkout@v4
+      - uses: actions/checkout@v4
 
-      -uses: action/setup-java@v4
-      with:
-        distribution: temurin
-        java-version: '21'
-        cache: maven
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
 
-      -name: Build e testes
-      run: mvn -B verify
+      - name: Build e testes
+        run: ./mvnw -B verify
