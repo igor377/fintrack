@@ -126,7 +126,7 @@ class UserControllerTest {
                 {"name": "%s", "cpf": "%s", "email": "%s", "password": "%s"}
                 """.formatted(name, cpf, email, password);
 
-        return mockMvc.perform(post("/api/users/register")
+        return mockMvc.perform(post("/users/register")
                 .contentType(MediaType.APPLICATION_JSON)
                 .characterEncoding("UTF-8")
                 .content(body));

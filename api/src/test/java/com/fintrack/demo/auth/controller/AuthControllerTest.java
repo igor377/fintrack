@@ -59,7 +59,7 @@ class AuthControllerTest {
     private static final String EMAIL = "maria@example.com";
     private static final String PASSWORD = "Senha@123";
     // rota inexistente: 401 quando barrada pela segurança, 404 quando autenticada
-    private static final String PROTECTED_PATH = "/api/rota-protegida";
+    private static final String PROTECTED_PATH = "/rota-protegida";
 
     @Autowired
     private MockMvc mockMvc;
@@ -224,7 +224,7 @@ class AuthControllerTest {
                 {"refreshToken": "%s"}
                 """.formatted(refreshToken);
 
-        return mockMvc.perform(post("/api/auth/logout")
+        return mockMvc.perform(post("/auth/logout")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
@@ -234,7 +234,7 @@ class AuthControllerTest {
                 {"email": "%s", "password": "%s"}
                 """.formatted(email, password);
 
-        return mockMvc.perform(post("/api/auth/login")
+        return mockMvc.perform(post("/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }
