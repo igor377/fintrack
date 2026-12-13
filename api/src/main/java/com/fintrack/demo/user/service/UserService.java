@@ -1,5 +1,8 @@
 package com.fintrack.demo.user.service;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,10 +20,14 @@ import com.fintrack.demo.user.repository.UserRepository;
 @Service 
 public class UserService {
     
+    private final Clock clock;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private static final int MAX_FAILED_ATTEMPTS = 5;
+    private static final int LOCKOUT_DURATION_MINUTES = 15;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(Clock clock, UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        this.clock = clock;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -39,6 +46,23 @@ public class UserService {
         if (userRepository.existsByEmail(EmailUtil.normalizeEmail(createUser.email()))) {
             throw new EmailAlreadyExistsException();
         }
+    }
+
+    @Transactional
+    public void incrementFailedLoginAttempts(User user) {
+        user.setFailedLoginAttempts(user.getFailedLoginAttempts() + 1);
+        if (user.getFailedLoginAttempts() >= MAX_FAILED_ATTEMPTS) {
+            user.setLockoutUntil(OffsetDateTime.now(clock).plusMinutes(LOCKOUT_DURATION_MINUTES));
+            user.setFailedLoginAttempts(0);
+        }
+        userRepository.save(user);
+    } 
+
+    @Transactional
+    public void resetFailedLoginAttempts(User user) {
+        user.setFailedLoginAttempts(0);
+        user.setLockoutUntil(null);
+        userRepository.save(user);
     }
 
 }

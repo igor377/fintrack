@@ -42,15 +42,17 @@ import com.fintrack.demo.auth.service.AuthService;
 import com.fintrack.demo.auth.service.RefreshTokenService;
 import com.fintrack.demo.auth.service.UserDetailsServiceImpl;
 import com.fintrack.demo.auth.util.TokenUtil;
+import com.fintrack.demo.config.ClockConfig;
 import com.fintrack.demo.config.SecurityConfig;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
+import com.fintrack.demo.user.service.UserService;
 import com.jayway.jsonpath.JsonPath;
 
 /** Login e filtro JWT com a segurança ativa; só os repositórios são simulados. */
 @WebMvcTest(AuthController.class)
 @Import({ SecurityConfig.class, AuthService.class, AccessTokenService.class, RefreshTokenService.class,
-        UserDetailsServiceImpl.class })
+        UserDetailsServiceImpl.class, UserService.class, ClockConfig.class })
 @TestPropertySource(properties = "jwt.access.token=" + AuthControllerTest.SECRET)
 class AuthControllerTest {
 
@@ -76,14 +78,17 @@ class AuthControllerTest {
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
 
+    private User user;
+
     @BeforeEach
     void setUp() {
-        User user = new User();
+        user = new User();
         user.setName("Maria Silva");
         user.setEmail(EMAIL);
         user.setPassword(passwordEncoder.encode(PASSWORD));
 
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(userRepository.findByEmailForUpdate(EMAIL)).thenReturn(Optional.of(user));
     }
 
     @Test
@@ -140,6 +145,31 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos"));
 
         verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void fiveWrongPasswordsLockTheAccountEvenForTheRightOne() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            login(EMAIL, "SenhaErrada@1").andExpect(status().isUnauthorized());
+        }
+
+        login(EMAIL, PASSWORD)
+                .andExpect(status().isLocked())
+                .andExpect(jsonPath("$.title").value("Account Locked"));
+
+        verify(refreshTokenRepository, never()).save(any());
+    }
+
+    @Test
+    void successfulLoginRestartsTheCount() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            login(EMAIL, "SenhaErrada@1").andExpect(status().isUnauthorized());
+        }
+        login(EMAIL, PASSWORD).andExpect(status().isOk());
+
+        assertEquals(0, user.getFailedLoginAttempts());
+        login(EMAIL, "SenhaErrada@1").andExpect(status().isUnauthorized());
+        login(EMAIL, PASSWORD).andExpect(status().isOk());
     }
 
     @Test

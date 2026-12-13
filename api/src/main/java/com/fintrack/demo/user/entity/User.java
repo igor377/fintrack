@@ -50,6 +50,12 @@ public class User implements UserDetails {
     @Column (nullable = false)
     private UserType role = UserType.USER;
 
+    @Column (nullable = false)
+    private int failedLoginAttempts = 0;
+
+    @Column
+    private OffsetDateTime lockoutUntil;
+
     @Column (nullable = false, updatable = false)
     @CreationTimestamp
     private OffsetDateTime createdAt;
