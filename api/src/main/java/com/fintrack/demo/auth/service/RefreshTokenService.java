@@ -1,6 +1,7 @@
 package com.fintrack.demo.auth.service;
 
 import java.time.OffsetDateTime;
+import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,5 +57,10 @@ public class RefreshTokenService {
     public void revokeTokenByHash(String refreshToken) {
         String tokenHash = TokenUtil.hashToken(refreshToken);
         refreshTokenRepository.revokeTokenByHash(tokenHash, OffsetDateTime.now());
+    }
+
+    @Transactional
+    public void revokeTokensByUserId(UUID userId) {
+        refreshTokenRepository.revokeAllActiveTokensForUser(userId, OffsetDateTime.now());
     }
 }

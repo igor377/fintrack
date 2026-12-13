@@ -249,6 +249,79 @@ class AuthControllerTest {
         verify(refreshTokenRepository, never()).revokeTokenByHash(any(), any());
     }
 
+    @Test
+    void passwordChangeWithoutTokenReturnsUnauthorized() throws Exception {
+        changePassword(null, PASSWORD, "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isUnauthorized());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void passwordChangeSavesTheNewHashAndRevokesTheSessions() throws Exception {
+        when(userRepository.save(user)).thenReturn(user);
+
+        changePassword(userToken(), PASSWORD, "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(EMAIL))
+                .andExpect(jsonPath("$.password").doesNotExist());
+
+        assertTrue(passwordEncoder.matches("OutraSenha@456", user.getPassword()));
+        verify(refreshTokenRepository).revokeAllActiveTokensForUser(eq(user.getId()), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void passwordChangeWithWrongCurrentPasswordReturnsBadRequest() throws Exception {
+        changePassword(userToken(), "SenhaErrada@1", "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid Password"));
+
+        assertEquals(1, user.getFailedLoginAttempts());
+        assertTrue(passwordEncoder.matches(PASSWORD, user.getPassword()));
+        verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
+    }
+
+    @Test
+    void weakNewPasswordReturnsBadRequest() throws Exception {
+        changePassword(userToken(), "", "fraca", "fraca")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.currentPassword").exists())
+                .andExpect(jsonPath("$.errors.newPassword").exists())
+                .andExpect(jsonPath("$.errors.confirmPassword").exists());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void newPasswordOverTheBcryptByteLimitReturnsBadRequest() throws Exception {
+        String tooLong = "Aa1@" + "é".repeat(40); // 44 caracteres, 84 bytes
+
+        changePassword(userToken(), PASSWORD, tooLong, tooLong)
+                .andExpect(status().isBadRequest());
+
+        verify(userRepository, never()).save(any());
+        verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
+    }
+
+    private String userToken() {
+        return accessTokenService.generateToken(EMAIL, "USER");
+    }
+
+    private ResultActions changePassword(String token, String current, String newPassword, String confirm)
+            throws Exception {
+        String body = """
+                {"currentPassword": "%s", "newPassword": "%s", "confirmPassword": "%s"}
+                """.formatted(current, newPassword, confirm);
+        var request = post("/auth/reset-password-perfil")
+                .contentType(MediaType.APPLICATION_JSON)
+                .characterEncoding("UTF-8")
+                .content(body);
+        if (token != null) {
+            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        return mockMvc.perform(request);
+    }
+
     private ResultActions logout(String refreshToken) throws Exception {
         String body = """
                 {"refreshToken": "%s"}
