@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -183,6 +184,49 @@ class AuthControllerTest {
                 .sign(Algorithm.HMAC256(SECRET));
 
         accessProtectedRoute(expired).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void logoutWithoutAccessTokenReturnsNoContent() throws Exception {
+        logout("qualquer-refresh-token").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void logoutRevokesTheHashOfTheRefreshToken() throws Exception {
+        String refreshToken = "refresh-token-do-cliente";
+
+        logout(refreshToken).andExpect(status().isNoContent());
+
+        verify(refreshTokenRepository).revokeTokenByHash(eq(TokenUtil.hashToken(refreshToken)), any(OffsetDateTime.class));
+        verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
+    }
+
+    @Test
+    void logoutIsIdempotent() throws Exception {
+        // a segunda chamada não pode virar "token reusado" e derrubar as outras sessões
+        logout("refresh-token-do-cliente").andExpect(status().isNoContent());
+        logout("refresh-token-do-cliente").andExpect(status().isNoContent());
+
+        verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
+    }
+
+    @Test
+    void logoutWithBlankTokenReturnsBadRequest() throws Exception {
+        logout("")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.refreshToken").exists());
+
+        verify(refreshTokenRepository, never()).revokeTokenByHash(any(), any());
+    }
+
+    private ResultActions logout(String refreshToken) throws Exception {
+        String body = """
+                {"refreshToken": "%s"}
+                """.formatted(refreshToken);
+
+        return mockMvc.perform(post("/api/auth/logout")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private ResultActions login(String email, String password) throws Exception {
