@@ -3,6 +3,7 @@ package com.fintrack.demo.auth.controller;
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -12,6 +13,8 @@ import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
 import com.fintrack.demo.auth.dto.RefreshTokenDTO;
 import com.fintrack.demo.auth.service.AuthService;
+import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UserResponseDTO;
 
 @RestController 
 @RequestMapping("/auth")
@@ -39,6 +42,12 @@ public class AuthController {
     public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenDTO data) {
         this.authService.logout(data.refreshToken());
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password-perfil")
+    public ResponseEntity<UserResponseDTO> resetPasswordByPerfil(@Valid @RequestBody UpdatePasswordDTO data, @AuthenticationPrincipal String loggedEmail) {
+        UserResponseDTO responseDTO = this.authService.resetPasswordByPerfil(loggedEmail, data);
+        return ResponseEntity.ok(responseDTO);
     }
 
 }

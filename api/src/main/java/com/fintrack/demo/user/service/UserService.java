@@ -65,4 +65,10 @@ public class UserService {
         userRepository.save(user);
     }
 
+    @Transactional
+    public UserResponseDTO resetPassword(User user, String newPassword) {
+        user.setPassword(passwordEncoder.encode(newPassword));
+        return UserMapper.toResponseDTO(userRepository.save(user));
+    }
+
 }

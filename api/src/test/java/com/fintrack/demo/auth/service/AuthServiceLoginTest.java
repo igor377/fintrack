@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
@@ -52,6 +53,9 @@ class AuthServiceLoginTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
     private AuthService authService;
 
     private User user;
@@ -59,7 +63,7 @@ class AuthServiceLoginTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
-                userRepository, userService, Clock.fixed(NOW, ZoneOffset.UTC));
+                userRepository, userService, Clock.fixed(NOW, ZoneOffset.UTC), passwordEncoder);
         user = new User();
         user.setName("Maria Silva");
         user.setEmail(EMAIL);

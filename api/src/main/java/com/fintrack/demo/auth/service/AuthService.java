@@ -6,13 +6,18 @@ import java.time.OffsetDateTime;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
 import com.fintrack.demo.auth.exception.AccountLockedException;
+import com.fintrack.demo.auth.exception.InvalidPasswordException;
+import com.fintrack.demo.shared.exception.ResourceNotFoundException;
 import com.fintrack.demo.shared.util.EmailUtil;
+import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
 import com.fintrack.demo.user.service.UserService;
@@ -23,14 +28,16 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final AccessTokenService accessTokenService;
     private final RefreshTokenService refreshTokenService;
+    private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final UserService userService;
     private final Clock clock;
 
-    public AuthService(AuthenticationManager authenticationManager, AccessTokenService accessTokenService, RefreshTokenService refreshTokenService, UserRepository userRepository, UserService userService, Clock clock) {
+    public AuthService(AuthenticationManager authenticationManager, AccessTokenService accessTokenService, RefreshTokenService refreshTokenService, UserRepository userRepository, UserService userService, Clock clock, PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
         this.accessTokenService = accessTokenService;
         this.refreshTokenService = refreshTokenService;
+        this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
         this.userService = userService;
         this.clock = clock;
@@ -74,4 +81,28 @@ public class AuthService {
         refreshTokenService.revokeTokenByHash(refreshToken);
     }
     
+    @Transactional
+    public UserResponseDTO resetPasswordByPerfil(String loggedEmail, UpdatePasswordDTO updatePasswordDTO) {
+        User user = userRepository.findByEmail(loggedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        if (!passwordEncoder.matches(updatePasswordDTO.currentPassword(), user.getPassword())) {
+            userService.incrementFailedLoginAttempts(user);
+            throw new InvalidPasswordException("Current password is incorrect");
+        }
+
+        if (passwordEncoder.matches(updatePasswordDTO.newPassword(), user.getPassword())) {
+            throw new InvalidPasswordException("New password cannot be the same as the current password");
+        }
+
+        if (!updatePasswordDTO.newPassword().equals(updatePasswordDTO.confirmPassword())) {
+            throw new InvalidPasswordException("New password and confirm password do not match");
+        }
+
+
+        UserResponseDTO response = userService.resetPassword(user, updatePasswordDTO.newPassword());
+        refreshTokenService.revokeTokensByUserId(user.getId());
+        userService.resetFailedLoginAttempts(user);
+        return response;
+    }
 }
