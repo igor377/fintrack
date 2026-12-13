@@ -7,9 +7,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.fintrack.demo.shared.exception.ResourceNotFoundException;
 import com.fintrack.demo.shared.util.CpfUtil;
 import com.fintrack.demo.shared.util.EmailUtil;
 import com.fintrack.demo.user.dto.CreateUserDTO;
+import com.fintrack.demo.user.dto.ProfileResponseDTO;
+import com.fintrack.demo.user.dto.UpdateProfileDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.exception.CPFAlreadyExistsException;
@@ -37,6 +40,22 @@ public class UserService {
         assertAvailable(createUser);
         User user = UserMapper.toEntity(createUser, passwordEncoder.encode(createUser.password()));
         return UserMapper.toResponseDTO(userRepository.save(user));
+    }
+
+    @Transactional(readOnly = true)
+    public ProfileResponseDTO getProfile(String loggedEmail) {
+        User user = userRepository.findByEmail(loggedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        return UserMapper.toProfileDTO(user);
+    }
+
+    @Transactional
+    public ProfileResponseDTO updateProfile(String loggedEmail, UpdateProfileDTO updateProfile) {
+        // com lock: o UPDATE grava todas as colunas e desfaria uma troca de senha simultânea
+        User user = userRepository.findByEmailForUpdate(loggedEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        user.setName(updateProfile.name());
+        return UserMapper.toProfileDTO(userRepository.save(user));
     }
 
     private void assertAvailable(CreateUserDTO createUser) {

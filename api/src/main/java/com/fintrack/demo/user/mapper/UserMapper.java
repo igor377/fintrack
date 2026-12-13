@@ -1,6 +1,7 @@
 package com.fintrack.demo.user.mapper;
 
 import com.fintrack.demo.user.dto.CreateUserDTO;
+import com.fintrack.demo.user.dto.ProfileResponseDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 
@@ -16,6 +17,15 @@ public class UserMapper {
         user.setEmail(EmailUtil.normalizeEmail(createUserDTO.email()));
         user.setPassword(hashedPassword);
         return user;
+    }
+
+    public static ProfileResponseDTO toProfileDTO(User user) {
+        return new ProfileResponseDTO(
+            user.getName(),
+            user.getEmail(),
+            user.getRole(),
+            CpfUtil.maskCpf(user.getCpf())
+        );
     }
 
     public static UserResponseDTO toResponseDTO(User user) {
