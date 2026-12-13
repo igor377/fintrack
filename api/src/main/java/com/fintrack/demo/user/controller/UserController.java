@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/users")
 public class UserController {
     
     private final UserService userService;

@@ -14,7 +14,7 @@ import com.fintrack.demo.auth.dto.RefreshTokenDTO;
 import com.fintrack.demo.auth.service.AuthService;
 
 @RestController 
-@RequestMapping("/api/auth")
+@RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService authService;
