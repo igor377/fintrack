@@ -28,7 +28,7 @@ import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
-import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UpdatePasswordByPerfilDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.entity.UserType;
@@ -146,6 +146,6 @@ class AuthServiceResetPasswordPerfilTest {
     }
 
     private UserResponseDTO reset(String current, String newPassword, String confirm) {
-        return authService.resetPasswordByPerfil(EMAIL, new UpdatePasswordDTO(current, newPassword, confirm));
+        return authService.resetPasswordByPerfil(EMAIL, new UpdatePasswordByPerfilDTO(current, newPassword, confirm));
     }
 }

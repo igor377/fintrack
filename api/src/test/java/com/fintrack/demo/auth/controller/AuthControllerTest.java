@@ -38,6 +38,7 @@ import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.fintrack.demo.auth.email.PasswordResetMailer;
+import com.fintrack.demo.auth.entity.PasswordResetToken;
 import com.fintrack.demo.auth.entity.RefreshToken;
 import com.fintrack.demo.auth.repository.PasswordResetTokenRepository;
 import com.fintrack.demo.auth.repository.RefreshTokenRepository;
@@ -344,6 +345,80 @@ class AuthControllerTest {
                 """.formatted(email);
 
         return mockMvc.perform(post("/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void resetByTokenIsPublicChangesThePasswordAndConsumesTheToken() throws Exception {
+        storedResetToken(OffsetDateTime.now().plusMinutes(5), null);
+        when(userRepository.save(user)).thenReturn(user);
+
+        resetPassword("token-do-email", "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isNoContent());
+
+        assertTrue(passwordEncoder.matches("OutraSenha@456", user.getPassword()));
+        verify(passwordResetTokenRepository).invalidateTokens(eq(user.getId()), any(OffsetDateTime.class));
+        verify(refreshTokenRepository).revokeAllActiveTokensForUser(eq(user.getId()), any(OffsetDateTime.class));
+    }
+
+    @Test
+    void resetWithUnknownTokenReturnsBadRequest() throws Exception {
+        resetPassword("token-inventado", "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Invalid reset token"));
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void resetWithExpiredOrUsedTokenReturnsBadRequest() throws Exception {
+        storedResetToken(OffsetDateTime.now().minusMinutes(1), null);
+        resetPassword("token-do-email", "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isBadRequest());
+
+        storedResetToken(OffsetDateTime.now().plusMinutes(5), OffsetDateTime.now());
+        resetPassword("token-do-email", "OutraSenha@456", "OutraSenha@456")
+                .andExpect(status().isBadRequest());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void resetWithDifferentConfirmationKeepsTheToken() throws Exception {
+        storedResetToken(OffsetDateTime.now().plusMinutes(5), null);
+
+        resetPassword("token-do-email", "OutraSenha@456", "OutraSenha@457")
+                .andExpect(status().isBadRequest());
+
+        verify(passwordResetTokenRepository, never()).invalidateTokens(any(), any());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void resetWithWeakPasswordReturnsBadRequest() throws Exception {
+        resetPassword("token-do-email", "fraca", "fraca")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        verify(passwordResetTokenRepository, never()).findByTokenHash(anyString());
+    }
+
+    private void storedResetToken(OffsetDateTime expiresAt, OffsetDateTime usedAt) {
+        PasswordResetToken entity = new PasswordResetToken();
+        entity.setUser(user);
+        entity.setExpiresAt(expiresAt);
+        entity.setUsedAt(usedAt);
+        when(passwordResetTokenRepository.findByTokenHash(TokenUtil.hashToken("token-do-email")))
+                .thenReturn(Optional.of(entity));
+    }
+
+    private ResultActions resetPassword(String token, String newPassword, String confirm) throws Exception {
+        String body = """
+                {"token": "%s", "newPassword": "%s", "confirmPassword": "%s"}
+                """.formatted(token, newPassword, confirm);
+
+        return mockMvc.perform(post("/auth/reset-password")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body));
     }

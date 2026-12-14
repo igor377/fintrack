@@ -12,12 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
+import com.fintrack.demo.auth.dto.UpdatePasswordByEmailDTO;
 import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
 import com.fintrack.demo.shared.util.EmailUtil;
-import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UpdatePasswordByPerfilDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
@@ -88,7 +89,7 @@ public class AuthService {
     }
     
     @Transactional(noRollbackFor = InvalidPasswordException.class)
-    public UserResponseDTO resetPasswordByPerfil(String loggedEmail, UpdatePasswordDTO updatePasswordDTO) {
+    public UserResponseDTO resetPasswordByPerfil(String loggedEmail, UpdatePasswordByPerfilDTO updatePasswordDTO) {
         User user = userRepository.findByEmailForUpdate(loggedEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found."));
 
@@ -118,6 +119,7 @@ public class AuthService {
         }
     }
 
+    // sem @Transactional: o token precisa estar commitado antes do envio do e-mail
     public void generateForgotPasswordToken(String email) {
         User user = userRepository.findByEmail(EmailUtil.normalizeEmail(email))
                 .orElse(null);
@@ -129,5 +131,19 @@ public class AuthService {
         String token = passwordResetTokenService.replaceToken(user);
         
         passwordResetMailer.send(user.getEmail(), token);
+    }
+
+    @Transactional
+    public void resetPasswordByToken(UpdatePasswordByEmailDTO newPasswordDTO) {
+        User user = passwordResetTokenService.validateToken(newPasswordDTO.token());
+
+        if (!newPasswordDTO.newPassword().equals(newPasswordDTO.confirmPassword())) {
+            throw new InvalidPasswordException("New password and confirm password do not match");
+        }
+
+        passwordResetTokenService.invalidateTokens(user);
+        refreshTokenService.revokeTokensByUserId(user.getId());
+        userService.resetFailedLoginAttempts(user);
+        userService.resetPassword(user, newPasswordDTO.newPassword());
     }
 }

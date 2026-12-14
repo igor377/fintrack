@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fintrack.demo.auth.entity.PasswordResetToken;
+import com.fintrack.demo.auth.exception.InvalidResetTokenException;
 import com.fintrack.demo.auth.repository.PasswordResetTokenRepository;
 import com.fintrack.demo.auth.util.TokenUtil;
 import com.fintrack.demo.user.entity.User;
@@ -35,6 +36,27 @@ public class PasswordResetTokenService {
         passwordResetTokenRepository.save(entity);
 
         return token;
+    }
+
+    @Transactional
+    public User validateToken(String token) {
+        PasswordResetToken entity = passwordResetTokenRepository.findByTokenHash(TokenUtil.hashToken(token))
+                .orElseThrow(() -> new InvalidResetTokenException("Invalid token"));
+
+        if (entity.getExpiresAt().isBefore(OffsetDateTime.now(clock))) {
+            throw new InvalidResetTokenException("Token has expired");
+        }
+
+        if (entity.getUsedAt() != null) {
+            throw new InvalidResetTokenException("Token has already been used");
+        }
+
+        return entity.getUser();
+    }
+
+    @Transactional
+    public void invalidateTokens(User user) {
+        passwordResetTokenRepository.invalidateTokens(user.getId(), OffsetDateTime.now(clock));
     }
     
 }

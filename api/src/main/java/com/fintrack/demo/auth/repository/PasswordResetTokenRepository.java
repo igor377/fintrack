@@ -4,9 +4,11 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -33,4 +35,13 @@ public interface PasswordResetTokenRepository extends JpaRepository<PasswordRese
         AND t.usedAt IS NULL
         """)
     void invalidateTokens(UUID userId, OffsetDateTime now);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT t FROM PasswordResetToken t
+        JOIN FETCH t.user
+        WHERE t.tokenHash = :tokenHash
+        """)
+    Optional<PasswordResetToken> findByTokenHash(String tokenHash);
+
 }

@@ -3,12 +3,15 @@ package com.fintrack.demo.auth.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.fintrack.demo.auth.entity.PasswordResetToken;
+import com.fintrack.demo.auth.exception.InvalidResetTokenException;
 import com.fintrack.demo.auth.repository.PasswordResetTokenRepository;
 import com.fintrack.demo.auth.util.TokenUtil;
 import com.fintrack.demo.user.entity.User;
@@ -52,5 +56,53 @@ class PasswordResetTokenServiceTest {
         assertEquals(TokenUtil.hashToken(token), saved.getValue().getTokenHash());
         assertEquals(now.plusMinutes(5), saved.getValue().getExpiresAt());
         assertNull(saved.getValue().getUsedAt());
+    }
+
+    @Test
+    void validTokenReturnsItsOwner() {
+        PasswordResetToken entity = stored(NOW.plusSeconds(60), null);
+
+        assertEquals(entity.getUser(), service().validateToken("token"));
+    }
+
+    @Test
+    void unknownTokenIsRejected() {
+        when(repository.findByTokenHash(TokenUtil.hashToken("token"))).thenReturn(Optional.empty());
+
+        assertRejected("Invalid token");
+    }
+
+    @Test
+    void expiredTokenIsRejected() {
+        stored(NOW.minusSeconds(1), null);
+
+        assertRejected("Token has expired");
+    }
+
+    @Test
+    void usedTokenIsRejected() {
+        stored(NOW.plusSeconds(60), NOW.minusSeconds(10));
+
+        assertRejected("Token has already been used");
+    }
+
+    private PasswordResetTokenService service() {
+        return new PasswordResetTokenService(repository, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private void assertRejected(String message) {
+        InvalidResetTokenException e = assertThrows(InvalidResetTokenException.class,
+                () -> service().validateToken("token"));
+
+        assertEquals(message, e.getMessage());
+    }
+
+    private PasswordResetToken stored(Instant expiresAt, Instant usedAt) {
+        PasswordResetToken entity = new PasswordResetToken();
+        entity.setUser(new User());
+        entity.setExpiresAt(expiresAt.atOffset(ZoneOffset.UTC));
+        entity.setUsedAt(usedAt == null ? null : usedAt.atOffset(ZoneOffset.UTC));
+        when(repository.findByTokenHash(TokenUtil.hashToken("token"))).thenReturn(Optional.of(entity));
+        return entity;
     }
 }
