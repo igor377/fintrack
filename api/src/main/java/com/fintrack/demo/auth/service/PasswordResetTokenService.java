@@ -44,11 +44,11 @@ public class PasswordResetTokenService {
                 .orElseThrow(() -> new InvalidResetTokenException("Invalid token"));
 
         if (entity.getExpiresAt().isBefore(OffsetDateTime.now(clock))) {
-            throw new InvalidResetTokenException("Token has expired");
+            throw new InvalidResetTokenException("Invalid token");
         }
 
         if (entity.getUsedAt() != null) {
-            throw new InvalidResetTokenException("Token has already been used");
+            throw new InvalidResetTokenException("Invalid token");
         }
 
         return entity.getUser();

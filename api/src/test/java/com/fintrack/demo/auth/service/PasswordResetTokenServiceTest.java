@@ -76,14 +76,14 @@ class PasswordResetTokenServiceTest {
     void expiredTokenIsRejected() {
         stored(NOW.minusSeconds(1), null);
 
-        assertRejected("Token has expired");
+        assertRejected("Invalid token");
     }
 
     @Test
     void usedTokenIsRejected() {
         stored(NOW.plusSeconds(60), NOW.minusSeconds(10));
 
-        assertRejected("Token has already been used");
+        assertRejected("Invalid token");
     }
 
     private PasswordResetTokenService service() {
