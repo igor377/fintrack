@@ -24,6 +24,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
@@ -59,6 +60,12 @@ class AuthServiceResetPasswordPerfilTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private PasswordResetTokenService passwordResetTokenService;
+
+    @Mock
+    private PasswordResetMailer passwordResetMailer;
+
     private AuthService authService;
 
     private User user;
@@ -66,7 +73,8 @@ class AuthServiceResetPasswordPerfilTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
-                userRepository, userService, Clock.systemUTC(), passwordEncoder);
+                userRepository, userService, Clock.systemUTC(), passwordEncoder,
+                passwordResetTokenService, passwordResetMailer);
         user = new User();
         user.setId(UUID.randomUUID());
         user.setEmail(EMAIL);

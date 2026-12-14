@@ -25,6 +25,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
+import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
@@ -56,6 +57,12 @@ class AuthServiceLoginTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private PasswordResetTokenService passwordResetTokenService;
+
+    @Mock
+    private PasswordResetMailer passwordResetMailer;
+
     private AuthService authService;
 
     private User user;
@@ -63,7 +70,8 @@ class AuthServiceLoginTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
-                userRepository, userService, Clock.fixed(NOW, ZoneOffset.UTC), passwordEncoder);
+                userRepository, userService, Clock.fixed(NOW, ZoneOffset.UTC), passwordEncoder,
+                passwordResetTokenService, passwordResetMailer);
         user = new User();
         user.setName("Maria Silva");
         user.setEmail(EMAIL);

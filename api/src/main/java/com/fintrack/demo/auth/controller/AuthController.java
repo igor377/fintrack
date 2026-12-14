@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fintrack.demo.auth.dto.ForgotPasswordDTO;
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
 import com.fintrack.demo.auth.dto.RefreshTokenDTO;
@@ -50,4 +51,9 @@ public class AuthController {
         return ResponseEntity.ok(responseDTO);
     }
 
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordDTO data) {
+        this.authService.generateForgotPasswordToken(data.email());
+        return ResponseEntity.noContent().build();
+    }
 }

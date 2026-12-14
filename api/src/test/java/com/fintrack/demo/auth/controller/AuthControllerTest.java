@@ -4,9 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,10 +37,13 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.entity.RefreshToken;
+import com.fintrack.demo.auth.repository.PasswordResetTokenRepository;
 import com.fintrack.demo.auth.repository.RefreshTokenRepository;
 import com.fintrack.demo.auth.service.AccessTokenService;
 import com.fintrack.demo.auth.service.AuthService;
+import com.fintrack.demo.auth.service.PasswordResetTokenService;
 import com.fintrack.demo.auth.service.RefreshTokenService;
 import com.fintrack.demo.auth.service.UserDetailsServiceImpl;
 import com.fintrack.demo.auth.util.TokenUtil;
@@ -52,7 +57,7 @@ import com.jayway.jsonpath.JsonPath;
 /** Login e filtro JWT com a segurança ativa; só os repositórios são simulados. */
 @WebMvcTest(AuthController.class)
 @Import({ SecurityConfig.class, AuthService.class, AccessTokenService.class, RefreshTokenService.class,
-        UserDetailsServiceImpl.class, UserService.class, ClockConfig.class })
+        UserDetailsServiceImpl.class, UserService.class, PasswordResetTokenService.class, ClockConfig.class })
 @TestPropertySource(properties = "jwt.access.token=" + AuthControllerTest.SECRET)
 class AuthControllerTest {
 
@@ -77,6 +82,12 @@ class AuthControllerTest {
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
+
+    @MockitoBean
+    private PasswordResetTokenRepository passwordResetTokenRepository;
+
+    @MockitoBean
+    private PasswordResetMailer passwordResetMailer;
 
     private User user;
 
@@ -301,6 +312,40 @@ class AuthControllerTest {
 
         verify(userRepository, never()).save(any());
         verify(refreshTokenRepository, never()).revokeAllActiveTokensForUser(any(), any());
+    }
+
+    @Test
+    void forgotPasswordIsPublicAndSendsTheLink() throws Exception {
+        forgotPassword("Maria@Example.com").andExpect(status().isNoContent());
+
+        verify(passwordResetMailer).send(eq(EMAIL), anyString());
+    }
+
+    @Test
+    void forgotPasswordOfUnknownEmailHasTheSameResponseAndSendsNothing() throws Exception {
+        forgotPassword("ninguem@example.com").andExpect(status().isNoContent());
+
+        verify(passwordResetTokenRepository, never()).save(any());
+        verifyNoInteractions(passwordResetMailer);
+    }
+
+    @Test
+    void forgotPasswordWithInvalidEmailReturnsBadRequest() throws Exception {
+        forgotPassword("sem-arroba")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.email").exists());
+
+        verifyNoInteractions(passwordResetMailer);
+    }
+
+    private ResultActions forgotPassword(String email) throws Exception {
+        String body = """
+                {"email": "%s"}
+                """.formatted(email);
+
+        return mockMvc.perform(post("/auth/forgot-password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private String userToken() {

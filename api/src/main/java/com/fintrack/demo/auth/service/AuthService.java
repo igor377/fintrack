@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
+import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
@@ -32,8 +33,12 @@ public class AuthService {
     private final UserRepository userRepository;
     private final UserService userService;
     private final Clock clock;
+    private final PasswordResetTokenService passwordResetTokenService;
+    private final PasswordResetMailer passwordResetMailer;
 
-    public AuthService(AuthenticationManager authenticationManager, AccessTokenService accessTokenService, RefreshTokenService refreshTokenService, UserRepository userRepository, UserService userService, Clock clock, PasswordEncoder passwordEncoder) {
+    public AuthService(AuthenticationManager authenticationManager, AccessTokenService accessTokenService, RefreshTokenService refreshTokenService, 
+        UserRepository userRepository, UserService userService, Clock clock, PasswordEncoder passwordEncoder,
+        PasswordResetTokenService passwordResetTokenService, PasswordResetMailer passwordResetMailer) {
         this.authenticationManager = authenticationManager;
         this.accessTokenService = accessTokenService;
         this.refreshTokenService = refreshTokenService;
@@ -41,6 +46,8 @@ public class AuthService {
         this.userRepository = userRepository;
         this.userService = userService;
         this.clock = clock;
+        this.passwordResetTokenService = passwordResetTokenService;
+        this.passwordResetMailer = passwordResetMailer;
     }
 
     @Transactional(noRollbackFor = BadCredentialsException.class)
@@ -109,5 +116,18 @@ public class AuthService {
         if (user.getLockoutUntil() != null && user.getLockoutUntil().isAfter(OffsetDateTime.now(clock))) {
             throw new AccountLockedException("Account is locked until " + user.getLockoutUntil());
         }
+    }
+
+    public void generateForgotPasswordToken(String email) {
+        User user = userRepository.findByEmail(EmailUtil.normalizeEmail(email))
+                .orElse(null);
+
+        if (user == null) {
+            return; 
+        }
+
+        String token = passwordResetTokenService.replaceToken(user);
+        
+        passwordResetMailer.send(user.getEmail(), token);
     }
 }
