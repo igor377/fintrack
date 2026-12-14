@@ -24,10 +24,11 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
-import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UpdatePasswordByPerfilDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.entity.UserType;
@@ -59,6 +60,12 @@ class AuthServiceResetPasswordPerfilTest {
     @Mock
     private UserService userService;
 
+    @Mock
+    private PasswordResetTokenService passwordResetTokenService;
+
+    @Mock
+    private PasswordResetMailer passwordResetMailer;
+
     private AuthService authService;
 
     private User user;
@@ -66,7 +73,8 @@ class AuthServiceResetPasswordPerfilTest {
     @BeforeEach
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
-                userRepository, userService, Clock.systemUTC(), passwordEncoder);
+                userRepository, userService, Clock.systemUTC(), passwordEncoder,
+                passwordResetTokenService, passwordResetMailer);
         user = new User();
         user.setId(UUID.randomUUID());
         user.setEmail(EMAIL);
@@ -138,6 +146,6 @@ class AuthServiceResetPasswordPerfilTest {
     }
 
     private UserResponseDTO reset(String current, String newPassword, String confirm) {
-        return authService.resetPasswordByPerfil(EMAIL, new UpdatePasswordDTO(current, newPassword, confirm));
+        return authService.resetPasswordByPerfil(EMAIL, new UpdatePasswordByPerfilDTO(current, newPassword, confirm));
     }
 }

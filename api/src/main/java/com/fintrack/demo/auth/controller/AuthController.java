@@ -9,11 +9,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.fintrack.demo.auth.dto.ForgotPasswordDTO;
 import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
 import com.fintrack.demo.auth.dto.RefreshTokenDTO;
+import com.fintrack.demo.auth.dto.UpdatePasswordByEmailDTO;
 import com.fintrack.demo.auth.service.AuthService;
-import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UpdatePasswordByPerfilDTO;
 import com.fintrack.demo.user.dto.UserResponseDTO;
 
 @RestController 
@@ -45,9 +47,20 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password-perfil")
-    public ResponseEntity<UserResponseDTO> resetPasswordByPerfil(@Valid @RequestBody UpdatePasswordDTO data, @AuthenticationPrincipal String loggedEmail) {
+    public ResponseEntity<UserResponseDTO> resetPasswordByPerfil(@Valid @RequestBody UpdatePasswordByPerfilDTO data, @AuthenticationPrincipal String loggedEmail) {
         UserResponseDTO responseDTO = this.authService.resetPasswordByPerfil(loggedEmail, data);
         return ResponseEntity.ok(responseDTO);
     }
 
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Void> forgotPassword(@Valid @RequestBody ForgotPasswordDTO data) {
+        this.authService.generateForgotPasswordToken(data.email());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPasswordByToken(@Valid @RequestBody UpdatePasswordByEmailDTO data) {
+        this.authService.resetPasswordByToken(data);
+        return ResponseEntity.noContent().build();
+    }
 }

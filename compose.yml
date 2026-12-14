@@ -6,6 +6,8 @@ services:
       - 8080:8080
     env_file:
       - ./api/.env
+    environment:
+      SPRING_MAIL_HOST: mailpit
     depends_on:
       db:
         condition: service_healthy
@@ -26,6 +28,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - app-network
+
+  mailpit:
+    image: axllent/mailpit:v1.33.0
+    container_name: fintrack-mailpit
+    restart: always
+    ports:
+      - "1025:1025"
+      - "8025:8025"
     networks:
       - app-network
 

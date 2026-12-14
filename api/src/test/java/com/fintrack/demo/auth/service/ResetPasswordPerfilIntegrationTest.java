@@ -17,7 +17,7 @@ import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.UnauthorizedException;
-import com.fintrack.demo.user.dto.UpdatePasswordDTO;
+import com.fintrack.demo.user.dto.UpdatePasswordByPerfilDTO;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
 
@@ -99,7 +99,7 @@ class ResetPasswordPerfilIntegrationTest {
 
     private void change(String current, String newPassword) {
         authService.resetPasswordByPerfil(user.getEmail(),
-                new UpdatePasswordDTO(current, newPassword, newPassword));
+                new UpdatePasswordByPerfilDTO(current, newPassword, newPassword));
     }
 
     private String login(User who, String password) {
