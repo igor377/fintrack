@@ -2,8 +2,10 @@ package com.fintrack.demo.auth.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.util.Collections;
 import java.util.List;
@@ -25,6 +27,7 @@ import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.UpdatePasswordByEmailDTO;
 import com.fintrack.demo.auth.email.PasswordResetMailer;
 import com.fintrack.demo.auth.exception.InvalidResetTokenException;
+import com.fintrack.demo.shared.email.EmailSender;
 import com.fintrack.demo.shared.exception.UnauthorizedException;
 import com.fintrack.demo.user.entity.User;
 import com.fintrack.demo.user.repository.UserRepository;
@@ -50,6 +53,9 @@ class ResetPasswordByTokenIntegrationTest {
 
     @MockitoBean
     private PasswordResetMailer passwordResetMailer;
+
+    @MockitoBean
+    private EmailSender emailSender;
 
     private User user;
 
@@ -120,6 +126,20 @@ class ResetPasswordByTokenIntegrationTest {
 
         assertEquals(1, Collections.frequency(results, Void.class));
         assertEquals(4, Collections.frequency(results, InvalidResetTokenException.class));
+    }
+
+    @Test
+    void warnsByEmailAfterTheChange() {
+        reset(requestToken());
+
+        verify(emailSender).send(eq(user.getEmail()), eq("Sua senha foi alterada"), anyString(), anyString());
+    }
+
+    @Test
+    void rejectedChangeSendsNoWarning() {
+        assertThrows(InvalidResetTokenException.class, () -> reset("token-inventado"));
+
+        verifyNoInteractions(emailSender);
     }
 
     private String requestToken() {

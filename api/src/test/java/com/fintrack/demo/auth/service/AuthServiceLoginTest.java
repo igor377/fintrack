@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -63,6 +64,9 @@ class AuthServiceLoginTest {
     @Mock
     private PasswordResetMailer passwordResetMailer;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private AuthService authService;
 
     private User user;
@@ -71,7 +75,7 @@ class AuthServiceLoginTest {
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
                 userRepository, userService, Clock.fixed(NOW, ZoneOffset.UTC), passwordEncoder,
-                passwordResetTokenService, passwordResetMailer);
+                passwordResetTokenService, passwordResetMailer, eventPublisher);
         user = new User();
         user.setName("Maria Silva");
         user.setEmail(EMAIL);
