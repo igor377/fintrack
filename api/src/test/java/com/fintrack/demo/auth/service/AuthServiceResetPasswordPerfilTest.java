@@ -20,11 +20,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.fintrack.demo.auth.email.PasswordResetMailer;
+import com.fintrack.demo.auth.event.PasswordChangedEvent;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
@@ -66,6 +68,9 @@ class AuthServiceResetPasswordPerfilTest {
     @Mock
     private PasswordResetMailer passwordResetMailer;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private AuthService authService;
 
     private User user;
@@ -74,7 +79,7 @@ class AuthServiceResetPasswordPerfilTest {
     void setUp() {
         authService = new AuthService(authenticationManager, accessTokenService, refreshTokenService,
                 userRepository, userService, Clock.systemUTC(), passwordEncoder,
-                passwordResetTokenService, passwordResetMailer);
+                passwordResetTokenService, passwordResetMailer, eventPublisher);
         user = new User();
         user.setId(UUID.randomUUID());
         user.setEmail(EMAIL);
@@ -93,6 +98,7 @@ class AuthServiceResetPasswordPerfilTest {
         InOrder order = inOrder(refreshTokenService, userService);
         order.verify(refreshTokenService).revokeTokensByUserId(user.getId());
         order.verify(userService).resetPassword(user, NEW);
+        verify(eventPublisher).publishEvent(new PasswordChangedEvent(EMAIL));
     }
 
     @Test
@@ -103,7 +109,7 @@ class AuthServiceResetPasswordPerfilTest {
 
         verify(userService).incrementFailedLoginAttempts(user);
         verifyNoMoreInteractions(userService);
-        verifyNoInteractions(refreshTokenService);
+        verifyNoInteractions(refreshTokenService, eventPublisher);
     }
 
     @Test
@@ -113,7 +119,7 @@ class AuthServiceResetPasswordPerfilTest {
 
         assertThrows(AccountLockedException.class, () -> reset(CURRENT, NEW, NEW));
 
-        verifyNoInteractions(refreshTokenService, userService);
+        verifyNoInteractions(refreshTokenService, userService, eventPublisher);
     }
 
     @Test
@@ -132,7 +138,7 @@ class AuthServiceResetPasswordPerfilTest {
 
         assertThrows(ResourceNotFoundException.class, () -> reset(CURRENT, NEW, NEW));
 
-        verifyNoInteractions(refreshTokenService, userService);
+        verifyNoInteractions(refreshTokenService, userService, eventPublisher);
     }
 
     private void assertRejected(String message, String current, String newPassword, String confirm) {
@@ -142,7 +148,7 @@ class AuthServiceResetPasswordPerfilTest {
                 () -> reset(current, newPassword, confirm));
 
         assertEquals(message, e.getMessage());
-        verifyNoInteractions(refreshTokenService, userService);
+        verifyNoInteractions(refreshTokenService, userService, eventPublisher);
     }
 
     private UserResponseDTO reset(String current, String newPassword, String confirm) {

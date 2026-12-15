@@ -3,6 +3,7 @@ package com.fintrack.demo.auth.service;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -14,6 +15,7 @@ import com.fintrack.demo.auth.dto.LoginDTO;
 import com.fintrack.demo.auth.dto.LoginResponseDTO;
 import com.fintrack.demo.auth.dto.UpdatePasswordByEmailDTO;
 import com.fintrack.demo.auth.email.PasswordResetMailer;
+import com.fintrack.demo.auth.event.PasswordChangedEvent;
 import com.fintrack.demo.auth.exception.AccountLockedException;
 import com.fintrack.demo.auth.exception.InvalidPasswordException;
 import com.fintrack.demo.shared.exception.ResourceNotFoundException;
@@ -36,10 +38,11 @@ public class AuthService {
     private final Clock clock;
     private final PasswordResetTokenService passwordResetTokenService;
     private final PasswordResetMailer passwordResetMailer;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AuthService(AuthenticationManager authenticationManager, AccessTokenService accessTokenService, RefreshTokenService refreshTokenService, 
         UserRepository userRepository, UserService userService, Clock clock, PasswordEncoder passwordEncoder,
-        PasswordResetTokenService passwordResetTokenService, PasswordResetMailer passwordResetMailer) {
+        PasswordResetTokenService passwordResetTokenService, PasswordResetMailer passwordResetMailer, ApplicationEventPublisher eventPublisher) {
         this.authenticationManager = authenticationManager;
         this.accessTokenService = accessTokenService;
         this.refreshTokenService = refreshTokenService;
@@ -49,6 +52,7 @@ public class AuthService {
         this.clock = clock;
         this.passwordResetTokenService = passwordResetTokenService;
         this.passwordResetMailer = passwordResetMailer;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(noRollbackFor = BadCredentialsException.class)
@@ -110,7 +114,9 @@ public class AuthService {
 
         refreshTokenService.revokeTokensByUserId(user.getId());
         userService.resetFailedLoginAttempts(user);
-        return userService.resetPassword(user, updatePasswordDTO.newPassword());
+        UserResponseDTO response = userService.resetPassword(user, updatePasswordDTO.newPassword());
+        eventPublisher.publishEvent(new PasswordChangedEvent(user.getEmail()));
+        return response;
     }
 
     private void assertNotLocked(User user) {
@@ -145,5 +151,6 @@ public class AuthService {
         refreshTokenService.revokeTokensByUserId(user.getId());
         userService.resetFailedLoginAttempts(user);
         userService.resetPassword(user, newPasswordDTO.newPassword());
+        eventPublisher.publishEvent(new PasswordChangedEvent(user.getEmail()));
     }
 }
